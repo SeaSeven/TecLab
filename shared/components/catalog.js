@@ -38,6 +38,30 @@ export function renderCatalog(app, metadata, visuals) {
 +'<path d="M54 14V90" stroke="#ffcf70" stroke-width="1.7" stroke-dasharray="4 3"/><path d="M124 14V90" stroke="#78d1fc" stroke-width="1.7" stroke-dasharray="4 3"/>'
 +'<circle cx="54" cy="41" r="3.3" fill="#ffcf70"/><circle cx="124" cy="77" r="3.3" fill="#78d1fc"/>'
 +'<text x="66" y="20" font-size="9" fill="#ffcf70">Δt</text><text x="134" y="88" font-size="9" fill="#78d1fc">ΔV</text><text x="17" y="24" font-size="9" fill="#e6f2f4">V</text><text x="276" y="92" font-size="9" fill="#e6f2f4">t</text></svg>';
+    if(l.id==='LAB-013') return `<svg viewBox="0 0 300 105" role="img" aria-label="Instal·lació KNX TP: font, polsador i actuador connectats al bus vermell i gris">
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <rect x="14" y="10" width="64" height="65" rx="7" fill="#263e4a" stroke="#eebc70" stroke-width="2.3"/>
+    <g stroke="#6f95a4" stroke-width="1.7"><path d="M22 20h9m4 0h9m4 0h9m4 0h9"/></g>
+    <rect x="23" y="29" width="46" height="31" rx="3" fill="#16313d" stroke="#7495a2" stroke-width="1.2"/>
+    <text x="45" y="48" font-size="12" font-family="system-ui,sans-serif" text-anchor="middle" font-weight="700" fill="#dbedef">30 V</text>
+    <circle cx="45" cy="56" r="2.7" fill="#6ed89b"/>
+    <rect x="120" y="10" width="59" height="65" rx="8" fill="#304b59" stroke="#eebc70" stroke-width="2.3"/>
+    <rect x="127" y="17" width="45" height="48" rx="4" fill="#e2e8e7" stroke="#819ca5" stroke-width="1.3"/>
+    <g stroke="#78919a" stroke-width="1.2"><path d="M149.5 18v46M128 41h43"/></g>
+    <g stroke="#354d55" fill="none" stroke-width="1.5"><circle cx="139" cy="28" r="4"/><path d="M139 34v2m-5-8h-2m14 0h-2"/><path d="M159 24h7m-7 4h7m-7 4h7"/><path d="M136 50v8m-4-4 4-4 4 4"/><path d="M162 49v9m-4-4 4 4 4-4"/></g>
+    <g fill="#53b38c"><circle cx="145" cy="37" r="1.6"/><circle cx="168" cy="37" r="1.6"/></g>
+    <rect x="211" y="10" width="74" height="65" rx="7" fill="#263e4a" stroke="#eebc70" stroke-width="2.3"/>
+    <g fill="#122631" stroke="#85a0aa" stroke-width="1"><rect x="220" y="14" width="7" height="7" rx="1"/><rect x="230" y="14" width="7" height="7" rx="1"/><rect x="240" y="14" width="7" height="7" rx="1"/><rect x="250" y="14" width="7" height="7" rx="1"/><rect x="260" y="14" width="7" height="7" rx="1"/><rect x="270" y="14" width="7" height="7" rx="1"/></g>
+    <path d="M248 27v39" stroke="#6d8b98" stroke-width="1"/>
+    <g stroke="#f2c77c" fill="none" stroke-width="1.8"><circle cx="231" cy="41" r="7"/><path d="M228 48h6m-5 3h4m-2-22v-3m-11 13h-3m28 0h-3m-21-9-2-2m24 2 2-2"/><rect x="256" y="31" width="17" height="20" rx="1.4"/><path d="M257 35h15m-15 4h15m-15 4h15m-15 4h15"/></g>
+    <g fill="#7acbbb"><path d="M259 57h11l-5.5-4Z"/><path d="M259 61h11l-5.5 4Z"/></g>
+    <path d="M16 86H288" fill="none" stroke="#e95c62" stroke-width="3.2"/>
+    <path d="M16 94H288" fill="none" stroke="#8aa7b0" stroke-width="3.2"/>
+    <g fill="none" stroke-width="2.3"><path d="M34 75v11m111-11v11m94-11v11" stroke="#e95c62"/><path d="M43 75v19m111-19v19m94-19v19" stroke="#8aa7b0"/></g>
+    <g fill="#e95c62"><circle cx="34" cy="86" r="3"/><circle cx="145" cy="86" r="3"/><circle cx="239" cy="86" r="3"/></g>
+    <g fill="#8aa7b0"><circle cx="43" cy="94" r="3"/><circle cx="154" cy="94" r="3"/><circle cx="248" cy="94" r="3"/></g>
+  </g>
+</svg>`;
     if(l.id==='LAB-008') return '<svg viewBox="0 0 100 70" aria-hidden="true"><rect x="5" y="8" width="90" height="54" rx="9" fill="#273b48" stroke="#eebc70" stroke-width="3"/><rect x="13" y="17" width="50" height="36" rx="3" fill="#0a2830" stroke="#7aadb3"/><path d="M17 35Q24 12 31 35T45 35T59 35" fill="none" stroke="#f2d570" stroke-width="2"/><circle cx="78" cy="30" r="9" fill="#3c5260" stroke="#eebc70" stroke-width="3"/><circle cx="78" cy="50" r="5" fill="#3c5260" stroke="#eebc70"/></svg>';
     return `<svg viewBox="0 0 90 48" aria-hidden="true"><path d="${esc(l.iconPath)}"/></svg>`;
   };

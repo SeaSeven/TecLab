@@ -36,3 +36,14 @@ test('LAB-013 està publicat al catàleg i té ruta directa',async()=>{
  assert.equal(lab.entry,'labs/lab-013/');
  assert.match(app,/['"]lab-013['"]/);
 });
+
+test('la portada LAB-013 dibuixa els equips KNX units pel bus TP',async()=>{
+ const catalog=await source('shared/components/catalog.js');
+ const icon=catalog.match(/if\(l\.id==='LAB-013'\) return `([\s\S]*?)`;/)?.[1];
+ assert.ok(icon,'El LAB-013 necessita una representació específica al catàleg');
+ assert.match(icon,/Instal·lació KNX TP/);
+ assert.match(icon,/30 V/);
+ assert.match(icon,/#e95c62/);
+ assert.match(icon,/#8aa7b0/);
+ assert.match(icon,/persiana|actuador/i);
+});
