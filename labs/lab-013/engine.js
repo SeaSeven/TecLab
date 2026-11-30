@@ -2,12 +2,21 @@ import {CATALOG,MODEL_ORDER,PROGRAMMABLE,INPUT_MODELS,OUTPUT_MODELS,channelCount
 export const SCHEMA='teclab-knx-v0.2';
 const addressRE=/^(\d{1,2})\.(\d{1,2})\.(\d{1,3})$/;
 const groupRE=/^(\d{1,2})\/(\d{1,2})\/(\d{1,3})$/;
+/** DPT 5.001: percentatge en un octet (0..255); els valors introduïts són 0..100. */
+export const validPercent=s=>/^(?:100|[0-9]{1,2})$/.test(String(s??''));
+export const percentByte=n=>Math.round(n*255/100);
 export const isAddress=s=>{const m=addressRE.exec(String(s??'').trim());return !!m&&+m[1]>=1&&+m[1]<=15&&+m[2]<=15&&+m[3]>=1&&+m[3]<=255;};
 export const isGroup=s=>{const m=groupRE.exec(String(s??'').trim());return !!m&&+m[1]<=31&&+m[2]<=7&&+m[3]<=255&&(+m[1]+ +m[2]+ +m[3])>0;};
-export const blankConfig=(channels=1,model='')=>({draft:{address:'',ga:'',dpt:defaultDpt(model,0),value:'0'},loaded:{address:'',ga:'',dpt:defaultDpt(model,0),value:'0'},programLed:false,channels:channels>1?Array.from({length:channels},(_,i)=>({draft:{ga:'',dpt:defaultDpt(model,i),value:'0'},loaded:{ga:'',dpt:defaultDpt(model,i),value:'0'}})):[]});
+export const blankConfig=(channels=1,model='')=>({draft:{address:'',ga:'',dpt:defaultDpt(model,0),value:'0'},loaded:{address:'',ga:'',dpt:defaultDpt(model,0),value:'0'},programLed:false,channels:channels>1?Array.from({length:channels},(_,i)=>({draft:{ga:'',dpt:defaultDpt(model,i),value:defaultDpt(model,i)==='5.001'?'':'0'},loaded:{ga:'',dpt:defaultDpt(model,i),value:defaultDpt(model,i)==='5.001'?'':'0'}})):[]});
 export function objectConfig(device,channel=0){if(!device?.config)return null;const count=channelCount(device.model);if(!Number.isInteger(channel)||channel<0||channel>=count)return null;return count===1?device.config:device.config.channels?.[channel]||null;}
 export function relayState(device,channel=0){return device?.model==='act4'?device.relays?.[channel]===true:device?.model==='act'?device.relay===true:false;}
 export function setRelay(device,channel,value){if(!device||!OUTPUT_MODELS.has(device.model))return false;if(device.model==='act4'){if(channel<0||channel>=4)return false;device.relays[channel]=!!value;}else if(channel===0)device.relay=!!value;else return false;return true;}
+/** Cada actuador genèric de dues persianes té dos canals independents. */
+export function shutterUnits(p){return p.order.flatMap(id=>{const d=p.devices[id];return SHUTTER_ACTUATORS.has(d?.model)?Array.from({length:d.model==='blindAct2'?2:1},(_,channel)=>({act:d,channel})):[];});}
+export function shutterDirection(d,channel=0){return d?.model==='blindAct2'?(d.shutterDirections?.[channel]||'stop'):(d?.shutterDirection||'stop');}
+export function shutterTarget(d,channel=0){return d?.model==='blindAct2'?(d.shutterTargets?.[channel]??null):(d?.shutterTarget??null);}
+export function setShutterControl(d,channel,direction,target=null){if(!d||!SHUTTER_ACTUATORS.has(d.model)||!['up','down','stop'].includes(direction))return false;if(d.model==='blindAct2'){if(channel<0||channel>1)return false;d.shutterDirections[channel]=direction;d.shutterTargets[channel]=target;}else{if(channel!==0)return false;d.shutterDirection=direction;d.shutterTarget=target;}return true;}
+const shutterKeys=(d,ch)=>d.model==='blindAct2'?{input:`in${'AB'[ch]}`,up:`up${'AB'[ch]}`,down:`down${'AB'[ch]}`}:{input:'in',up:'up',down:'down'};
 export function modelChannels(device){return CATALOG[device?.model]?.objects||[];}
 export function channelLabel(device,index){return modelChannels(device)[index]?.label||`Canal ${index+1}`;}
 export function createProject(){return {schema:SCHEMA,devices:{},order:[],nextId:1,wires:[],groupValues:{},logs:[]};}
@@ -32,7 +41,7 @@ export function preferredPosition(p,model,point){
  for(let k=0;k<15;k++){const occupied=p.order.some(id=>{const d=p.devices[id],o=CATALOG[d.model];return o.mount==='wall'&&Math.abs(x-d.position.x)<Math.max(o.w,m.w)-5&&Math.abs(y-d.position.y)<Math.max(o.h,m.h)-10;});if(!occupied)break;x=Math.max(26,Math.min(BOARD.width-m.w-22,x+165));}
  return {x,y};
 }
-export function addDevice(p,model,point){const m=CATALOG[model];if(!m)return {ok:false,msg:'Model no disponible.'};if(m.single&&installed(p,model).length)return {ok:false,msg:`Només es permet un exemplar de ${m.title} en aquesta versió.`};const pos=preferredPosition(p,model,point);if(!pos)return {ok:false,msg:'No queda espai lliure al carril DIN. Reorganitza els equips.'};const id=`u${p.nextId++}`,d={id,model,position:pos,protection:false,relay:false,relays:model==='act4'?[false,false,false,false]:null,shutterDirection:model==='blindAct'?'stop':null,shadePosition:model==='shutter'?50:null,travelSec:model==='shutter'?12:null,config:PROGRAMMABLE.has(model)?blankConfig(channelCount(model),model):null};p.devices[id]=d;p.order.push(id);return {ok:true,id,msg:`${m.title} col·locat (${id}).`};}
+export function addDevice(p,model,point){const m=CATALOG[model];if(!m)return {ok:false,msg:'Model no disponible.'};if(m.single&&installed(p,model).length)return {ok:false,msg:`Només es permet un exemplar de ${m.title} en aquesta versió.`};const pos=preferredPosition(p,model,point);if(!pos)return {ok:false,msg:'No queda espai lliure al carril DIN. Reorganitza els equips.'};const id=`u${p.nextId++}`,d={id,model,position:pos,protection:false,relay:false,relays:model==='act4'?[false,false,false,false]:null,shutterDirection:model==='blindAct'?'stop':null,shutterTarget:null,shutterDirections:model==='blindAct2'?['stop','stop']:null,shutterTargets:model==='blindAct2'?[null,null]:null,shadePosition:model==='shutter'?50:null,travelSec:model==='shutter'?12:null,config:PROGRAMMABLE.has(model)?blankConfig(channelCount(model),model):null};p.devices[id]=d;p.order.push(id);return {ok:true,id,msg:`${m.title} col·locat (${id}).`};}
 export function moveDevice(p,id,point){const d=p.devices[id],m=CATALOG[d?.model];if(!d||!m||!point)return false;const x=Math.max(m.mount==='din'?242:m.mount==='panel'?BOARD.sourceX:25,Math.min(m.mount==='panel'?BOARD.sourceX:BOARD.width-m.w-22,point.x-m.w/2));const y=m.mount==='din'?[...BOARD.dinRows].sort((a,b)=>Math.abs(a-point.y)-Math.abs(b-point.y))[0]:m.mount==='panel'?Math.max(225,Math.min(BOARD.wallTop-m.h-20,point.y-m.h/2)):Math.max(BOARD.wallTop+62,Math.min(BOARD.height-m.h-20,point.y-m.h/2));d.position={x:m.mount==='din'?Math.round(x/10)*10:x,y};return true;}
 export function removeDevice(p,id){if(!p.devices[id])return false;delete p.devices[id];p.order=p.order.filter(k=>k!==id);p.wires=p.wires.filter(w=>terminal(p,w.a)&&terminal(p,w.b));return true;}
 export function wireKind(p,a,b){const k=terminal(p,a)?.port.kind,l=terminal(p,b)?.port.kind;if(!k||!l)return 'invalid';if(k.startsWith('ac')&&l.startsWith('ac'))return k===l?k:'ac-mixed';if(k.startsWith('bus')&&l.startsWith('bus'))return k===l?k:'bus-mixed';return 'hazard';}
@@ -43,7 +52,7 @@ function graph(p,domain,options={}){
  const parent=new Map(refs.map(r=>[r,r]));const root=a=>{if(!parent.has(a))return null;let b=a;while(parent.get(b)!==b){parent.set(b,parent.get(parent.get(b)));b=parent.get(b);}return b;};
  const join=(a,b)=>{const x=root(a),y=root(b);if(x!==null&&y!==null&&x!==y)parent.set(x,y);};
  for(const w of p.wires)if(wireKind(p,w.a,w.b)!=='invalid'&&wireKind(p,w.a,w.b)!=='hazard')join(w.a,w.b);
- if(domain==='ac')for(const id of p.order){const d=p.devices[id];if(['mcb','rcd'].includes(d.model)&&(options.protections?.[id]??d.protection)){join(terminalRef(id,'li'),terminalRef(id,'lo'));join(terminalRef(id,'ni'),terminalRef(id,'no'));}if(d.model==='blindAct'){const dir=options.shutterDirections?.[id]??d.shutterDirection;if(dir==='up'||dir==='down')join(terminalRef(id,'in'),terminalRef(id,dir));}
+ if(domain==='ac')for(const id of p.order){const d=p.devices[id];if(['mcb','rcd'].includes(d.model)&&(options.protections?.[id]??d.protection)){join(terminalRef(id,'li'),terminalRef(id,'lo'));join(terminalRef(id,'ni'),terminalRef(id,'no'));}if(SHUTTER_ACTUATORS.has(d.model))for(let ch=0;ch<(d.model==='blindAct2'?2:1);ch++){const dir=options.shutterDirections?.[`${id}:${ch}`]??options.shutterDirections?.[id]??shutterDirection(d,ch);if(dir==='up'||dir==='down'){const keys=shutterKeys(d,ch);join(terminalRef(id,keys.input),terminalRef(id,keys[dir]));}}
   if(OUTPUT_MODELS.has(d.model))for(let c=0;c<channelCount(d.model);c++){ 
   const override=options.relays?.[id],isClosed=typeof override==='boolean'?override:Array.isArray(override)?override[c]===true:relayState(d,c);
   if(isClosed)join(terminalRef(id,d.model==='act4'?`in${c+1}`:'l'),terminalRef(id,d.model==='act4'?`out${c+1}`:'out'));
@@ -62,7 +71,7 @@ export function evaluate(p){
  const safeAC=!acShort&&!peFault&&!hazards.length;const psuPowered=!!psu&&safeAC&&live(terminalRef(psu.id,'l'))&&neutral(terminalRef(psu.id,'n'));
  const noMCB=mcb?graph(p,'ac',{protections:{[mcb.id]:false}}):null;
  const noRCD=rcd?graph(p,'ac',{protections:{[rcd.id]:false}}):null;
- const sinks=p.order.flatMap(id=>{const d=p.devices[id];if(d.model==='psu')return [terminalRef(id,'l'),terminalRef(id,'n')];if(d.model==='act4')return [terminalRef(id,'l'),terminalRef(id,'n'),...[1,2,3,4].map(c=>terminalRef(id,`in${c}`))];if(d.model==='blindAct')return [terminalRef(id,'in')];if(d.model==='shutter')return [terminalRef(id,'n')];if(OUTPUT_MODELS.has(d.model))return [terminalRef(id,'l')];if(d.model==='lamp')return [terminalRef(id,'n')];return [];});
+ const sinks=p.order.flatMap(id=>{const d=p.devices[id];if(d.model==='psu')return [terminalRef(id,'l'),terminalRef(id,'n')];if(d.model==='act4')return [terminalRef(id,'l'),terminalRef(id,'n'),...[1,2,3,4].map(c=>terminalRef(id,`in${c}`))];if(SHUTTER_ACTUATORS.has(d.model))return (d.model==='blindAct2'?['inA','inB']:['in']).map(k=>terminalRef(id,k));if(d.model==='shutter')return [terminalRef(id,'n')];if(OUTPUT_MODELS.has(d.model))return [terminalRef(id,'l')];if(d.model==='lamp')return [terminalRef(id,'n')];return [];});
  const bypassIn=g=>!g||sinks.some(s=>{const t=terminal(p,s);return t?.port.kind==='ac-n'?g.connected(sourceN,s):g.connected(sourceL,s);});
  const bypassMcb=!!source&&!mcb||!!mcb&&bypassIn(noMCB);
  const bypassRcd=!!source&&!rcd||!!rcd&&bypassIn(noRCD);
@@ -85,15 +94,19 @@ export function evaluate(p){
  const controlledLamps=new Set();
  for(const lamp of installed(p,'lamp')){const open=graph(p,'ac',{relays:Object.fromEntries(p.order.filter(id=>OUTPUT_MODELS.has(p.devices[id].model)).map(id=>[id,false]))}),on=graph(p,'ac',{relays:Object.fromEntries(p.order.filter(id=>OUTPUT_MODELS.has(p.devices[id].model)).map(id=>[id,true]))});if(sourceL&&on.connected(sourceL,terminalRef(lamp.id,'l'))&&!open.connected(sourceL,terminalRef(lamp.id,'l'))&&neutral(terminalRef(lamp.id,'n')))controlledLamps.add(lamp.id);}
  const controlledShutters=new Set();
- for(const motor of installed(p,'shutter')){const upGraph=graph(p,'ac',{shutterDirections:Object.fromEntries(installed(p,'blindAct').map(a=>[a.id,'up']))}),downGraph=graph(p,'ac',{shutterDirections:Object.fromEntries(installed(p,'blindAct').map(a=>[a.id,'down']))}),openGraph=graph(p,'ac',{shutterDirections:Object.fromEntries(installed(p,'blindAct').map(a=>[a.id,'stop']))});const m=motor.id; if(sourceL&&upGraph.connected(sourceL,terminalRef(m,'up'))&&downGraph.connected(sourceL,terminalRef(m,'down'))&&!openGraph.connected(sourceL,terminalRef(m,'up'))&&!openGraph.connected(sourceL,terminalRef(m,'down'))&&neutral(terminalRef(m,'n'))&&status[m]?.hasPE&&!status[m]?.shortDirections)controlledShutters.add(m);}
+ const units=shutterUnits(p),allOff=Object.fromEntries(units.map(u=>[`${u.act.id}:${u.channel}`,'stop']));
+ for(const motor of installed(p,'shutter'))for(const {act,channel} of units){
+  const key=`${act.id}:${channel}`,withUp=graph(p,'ac',{shutterDirections:{...allOff,[key]:'up'}}),withDown=graph(p,'ac',{shutterDirections:{...allOff,[key]:'down'}}),open=graph(p,'ac',{shutterDirections:allOff}),id=motor.id;
+  if(sourceL&&withUp.connected(sourceL,terminalRef(id,'up'))&&withDown.connected(sourceL,terminalRef(id,'down'))&&!withUp.connected(sourceL,terminalRef(id,'down'))&&!withDown.connected(sourceL,terminalRef(id,'up'))&&!open.connected(sourceL,terminalRef(id,'up'))&&!open.connected(sourceL,terminalRef(id,'down'))&&neutral(terminalRef(id,'n'))&&status[id]?.hasPE&&!status[id]?.shortDirections)controlledShutters.add(id);
+ }
  const addressesValid=allProgrammed.length>0&&allProgrammed.every(id=>{const addr=p.devices[id].config.loaded.address;return isAddress(addr)&&addr.startsWith('1.1.')&&!duplicates.has(addr);});
  const senders=p.order.map(id=>p.devices[id]).filter(d=>INPUT_MODELS.has(d.model));const receivers=p.order.map(id=>p.devices[id]).filter(d=>OUTPUT_MODELS.has(d.model));
  const linkedSwitch=senders.some(b=>Array.from({length:channelCount(b.model)},(_,i)=>objectConfig(b,i)?.loaded).some(bc=>bc&&isGroup(bc.ga)&&bc.dpt==='1.001'&&receivers.some(a=>Array.from({length:channelCount(a.model)},(_,i)=>objectConfig(a,i)?.loaded).some(ac=>ac?.ga===bc.ga&&ac.dpt==='1.001'))));
- const matchShutter=dpt=>senders.some(b=>Array.from({length:channelCount(b.model)},(_,i)=>objectConfig(b,i)?.loaded).some(o=>o?.dpt===dpt&&isGroup(o.ga)&&installed(p,'blindAct').some(a=>{const idx=dpt==='1.008'?0:1,ao=objectConfig(a,idx)?.loaded;return ao?.ga===o.ga&&ao?.dpt===dpt;})));
+ const matchShutter=dpt=>senders.some(b=>Array.from({length:channelCount(b.model)},(_,i)=>objectConfig(b,i)?.loaded).some(o=>o?.dpt===dpt&&isGroup(o.ga)&&shutterUnits(p).some(({act,channel})=>{const idx=channel*4+(dpt==='1.008'?0:1),ao=objectConfig(act,idx)?.loaded;return ao?.ga===o.ga&&ao?.dpt===dpt;})));
  const linkedShutter=matchShutter('1.008')&&matchShutter('1.007');
  const linked=linkedSwitch||linkedShutter;
  const safeLampholders=!installed(p,'lamp').some(d=>status[d.id]?.reversed);
- const ready=(senders.length>0||installed(p,'blindButton').length>0)&&(receivers.length>0||installed(p,'blindAct').length>0)&&(controlledLamps.size>0||controlledShutters.size>0)&&psuPowered&&!bypassMcb&&!bypassRcd&&addressesValid&&linked&&safeLampholders&&p.order.filter(id=>PROGRAMMABLE.has(p.devices[id].model)).every(id=>status[id].powered&&status[id].auxPowered!==false)&&!hazards.length&&!acShort&&!peFault&&!busShort&&!installed(p,'shutter').some(d=>status[d.id]?.shortDirections||!status[d.id]?.hasPE);
+ const ready=(senders.length>0||installed(p,'blindButton').length>0)&&(receivers.length>0||shutterUnits(p).length>0)&&(controlledLamps.size>0||controlledShutters.size>0)&&psuPowered&&!bypassMcb&&!bypassRcd&&addressesValid&&linked&&safeLampholders&&p.order.filter(id=>PROGRAMMABLE.has(p.devices[id].model)).every(id=>status[id].powered&&status[id].auxPowered!==false)&&!hazards.length&&!acShort&&!peFault&&!busShort&&!installed(p,'shutter').some(d=>status[d.id]?.shortDirections||!status[d.id]?.hasPE);
  return {status,source,psu,mcb,rcd,psuPowered,acShort,busShort,hazards,bypassMcb,bypassRcd,controlledLamps,controlledShutters,peFault,duplicates,addressesValid,linked,ready};
 }
 export function issues(p,e=evaluate(p)){
@@ -114,6 +127,7 @@ export function issues(p,e=evaluate(p)){
  if(!e.linked&&p.order.some(id=>INPUT_MODELS.has(p.devices[id].model))&&p.order.some(id=>OUTPUT_MODELS.has(p.devices[id].model)||SHUTTER_ACTUATORS.has(p.devices[id].model)))push('info','Els objectes de commutació no comparteixen cap adreça de grup carregada.');
  if(installed(p,'lamp').length&&!e.controlledLamps.size)push('info','Cap bombeta té un circuit de fase controlat exclusivament per un relé.');
  if(installed(p,'shutter').length&&!e.controlledShutters.size)push('info','El motor de persiana no té les dues fases de moviment controlades per l’actuador.');
+ if(shutterUnits(p).some(({act,channel})=>objectConfig(act,channel*4+2)?.loaded.ga)&&!e.controlledShutters.size)push('info','Per posicionar una persiana, cableja correctament els contactes ↑ i ↓, N i PE i programa el grup DPT 5.001.');
  if(e.ready)push('success','Instal·lació preparada: comprova la commutació o la persiana amb els pulsadors.');
  return list;
 }
@@ -128,20 +142,79 @@ export function downloadApplication(p,id){
  if(!groups.some(o=>o?.ga.trim()))return {ok:false,msg:'Defineix almenys una adreça de grup.'};
  if(groups.some(o=>o?.ga.trim()&&!isGroup(o.ga)))return {ok:false,msg:'Hi ha una adreça de grup invàlida.'};
  if(groups.some((o,i)=>o?.ga.trim()&&!allowedDpt(d.model,i,o.dpt)))return {ok:false,msg:'DPT incompatible amb aquest objecte KNX.'};
- if(groups.some(o=>o?.ga.trim()&&GENERIC_BUTTONS.has(d.model)&&!['0','1'].includes(o.value)))return {ok:false,msg:'El valor de telegrama ha de ser 0 o 1.'};
+ if(groups.some(o=>o?.ga.trim()&&GENERIC_BUTTONS.has(d.model)&&o.dpt==='5.001'&&!validPercent(o.value)))return {ok:false,msg:'Introdueix un percentatge enter entre 0 i 100 per al DPT 5.001.'};
+ if(groups.some(o=>o?.ga.trim()&&GENERIC_BUTTONS.has(d.model)&&['1.008','1.007'].includes(o.dpt)&&!['0','1'].includes(o.value)))return {ok:false,msg:'El valor de telegrama ha de ser 0 o 1.'};
  for(let i=0;i<groups.length;i++){const cfg=objectConfig(d,i);cfg.loaded.ga=cfg.draft.ga.trim();cfg.loaded.dpt=cfg.draft.dpt;cfg.loaded.value=cfg.draft.value;}
  return {ok:true,msg:`Aplicació carregada a ${id}, ${groups.filter(o=>o.ga.trim()).length} objecte(s) amb adreça de grup.`};
 }
+/** Determina el motor efectivament cablejat a una sortida A/B. */
+export function motorForActuator(p,actId,e=evaluate(p),channel=0){
+ const act=p.devices[actId],source=deviceByModel(p,'mains');
+ if(!SHUTTER_ACTUATORS.has(act?.model)||channel>=(act.model==='blindAct2'?2:1)||!source||!e.controlledShutters.size)return null;
+ const sourceL=terminalRef(source.id,'l');
+ const allOff=Object.fromEntries(shutterUnits(p).map(u=>[`${u.act.id}:${u.channel}`,'stop']));
+ const key=`${actId}:${channel}`;
+ const gUp=graph(p,'ac',{shutterDirections:{...allOff,[key]:'up'}});
+ const gDown=graph(p,'ac',{shutterDirections:{...allOff,[key]:'down'}});
+ for(const motor of installed(p,'shutter')){
+  if(!e.controlledShutters.has(motor.id))continue;
+  const up=terminalRef(motor.id,'up'),down=terminalRef(motor.id,'down');
+  if(gUp.connected(sourceL,up)&&!gUp.connected(sourceL,down)&&gDown.connected(sourceL,down)&&!gDown.connected(sourceL,up))return motor;
+ }
+ return null;
+}
+function logShutterFeedback(p,act,motor,channel=0){
+ const fb=objectConfig(act,channel*4+3)?.loaded;
+ if(fb?.dpt!=='5.001'||!isGroup(fb.ga)||!isAddress(act.config?.loaded.address))return;
+ const pct=Math.round(motor.shadePosition),suffix=act.model==='blindAct2'?` · Canal ${'AB'[channel]}`:'';
+ p.logs.unshift({time:new Date().toLocaleTimeString('ca-ES',{hour12:false}),source:act.config.loaded.address,sourceId:`${act.id}${suffix} · Posició actual`,ga:fb.ga,value:`${pct} % · ${percentByte(pct)}/255`,service:'GroupValueWrite · Estat DPT 5.001',dest:'Monitor KNX (posició simulada)'});
+ p.logs=p.logs.slice(0,80);
+}
+/** Telegram de valor absolut DPT 5.001: 0 % pujada, 100 % baixada. */
+function dispatchPosition(p,sender,ga,value,labelSource){
+ const e=evaluate(p),percentage=Number(value),received=[],unwired=[];
+ for(const {act,channel} of shutterUnits(p)){
+  const object=objectConfig(act,channel*4+2)?.loaded;
+  if(!e.status[act.id]?.powered||!isAddress(act.config.loaded.address)||act.config.loaded.address===sender.config.loaded.address||e.duplicates.has(act.config.loaded.address)||object?.ga!==ga||object?.dpt!=='5.001')continue;
+  const suffix=act.model==='blindAct2'?` · ${'AB'[channel]}`:'',tag=act.id+suffix;
+  const motor=motorForActuator(p,act.id,e,channel);
+  if(!motor||!e.status[motor.id]?.hasN||!e.status[motor.id]?.hasPE){setShutterControl(act,channel,'stop');unwired.push(tag);continue;}
+  const delta=percentage-motor.shadePosition,dir=Math.abs(delta)<0.001?'stop':delta>0?'down':'up';
+  setShutterControl(act,channel,dir,dir==='stop'?null:percentage);
+  if(dir==='stop')logShutterFeedback(p,act,motor,channel);
+  received.push(tag);
+ }
+ p.logs.unshift({time:new Date().toLocaleTimeString('ca-ES',{hour12:false}),source:sender.config.loaded.address,sourceId:labelSource,ga,value:`${percentage} % · ${percentByte(percentage)}/255`,service:'GroupValueWrite · Posició DPT 5.001',dest:[...received,...unwired].join(', ')||'Sense receptor'});
+ p.logs=p.logs.slice(0,80);
+ return {ok:received.length>0,msg:received.length?`Posició ${percentage} % ordenada a ${received.length} actuador(s).${unwired.length?' Alguns receptors tenen un cablejat incomplet.':''}`:unwired.length?'Telegram rebut, però falta un cablejat de motor vàlid (L/COM, ↑, ↓, N i PE).':'No hi ha cap actuador de persiana amb el grup de posició DPT 5.001 carregat.'};
+}
+export function sendShutterPosition(p,id,value){
+ const sender=p.devices[id],e=evaluate(p),text=String(value??'');
+ if(sender?.model!=='blindButton')return {ok:false,msg:'Selecciona un pulsador KNX de persiana.'};
+ if(!e.status[id]?.powered||!isAddress(sender.config.loaded.address)||e.duplicates.has(sender.config.loaded.address))return {ok:false,msg:'Cal alimentar i programar el pulsador KNX.'};
+ const cfg=objectConfig(sender,2)?.loaded;
+ if(!isGroup(cfg?.ga)||cfg?.dpt!=='5.001')return {ok:false,msg:'Configura i descarrega el grup de posició DPT 5.001 al pulsador i a l’actuador.'};
+ if(!validPercent(text))return {ok:false,msg:'Introdueix una posició entera entre 0 i 100 %.'};
+ return dispatchPosition(p,sender,cfg.ga,text,`${id} · Posició desitjada`);
+}
+
 export function pressButton(p,id,channel=0){
  const b=p.devices[id],e=evaluate(p);if(!b||!INPUT_MODELS.has(b.model))return {ok:false,msg:'Selecciona un pulsador.'};
  if(!e.status[id]?.powered)return {ok:false,msg:'Pulsador sense alimentació KNX.'};
  const cfg=objectConfig(b,channel)?.loaded;if(!cfg)return {ok:false,msg:'Tecla no disponible.'};
  const {ga,dpt}=cfg,address=b.config.loaded.address;
  if(!isAddress(address)||!isGroup(ga)||!allowedDpt(b.model,channel,dpt))return {ok:false,msg:'La tecla no té una adreça de grup i un DPT carregats vàlids.'};
+ if(dpt==='5.001'){if(!validPercent(cfg.value))return {ok:false,msg:'Cal configurar un percentatge entre 0 i 100 % i tornar a descarregar l’aplicació.'};return dispatchPosition(p,b,ga,cfg.value,`${id} · ${channelLabel(b,channel)}`);}
  if(dpt==='1.008'||dpt==='1.007'){
   const bit=cfg.value;if(bit!=='0'&&bit!=='1')return {ok:false,msg:'El valor KNX de la tecla ha de ser 0 o 1.'};
   const received=[],action=dpt==='1.007'?'stop':bit==='0'?'up':'down',idx=dpt==='1.008'?0:1;
-  for(const act of installed(p,'blindAct')){const ac=objectConfig(act,idx)?.loaded;if(!e.status[act.id]?.powered||!isAddress(act.config.loaded.address)||act.config.loaded.address===address||e.duplicates.has(act.config.loaded.address)||ac?.ga!==ga||ac?.dpt!==dpt)continue;act.shutterDirection=action;received.push(act.id);}
+  for(const {act,channel:ch} of shutterUnits(p)){
+   const ac=objectConfig(act,ch*4+idx)?.loaded;
+   if(!e.status[act.id]?.powered||!isAddress(act.config.loaded.address)||act.config.loaded.address===address||e.duplicates.has(act.config.loaded.address)||ac?.ga!==ga||ac?.dpt!==dpt)continue;
+   setShutterControl(act,ch,action);
+   if(action==='stop'){const motor=motorForActuator(p,act.id,e,ch);if(motor)logShutterFeedback(p,act,motor,ch);}
+   received.push(act.id+(act.model==='blindAct2'?` · ${'AB'[ch]}`:''));
+  }
   const value=dpt==='1.008'?`${bit} · ${action==='up'?'PUJAR':'BAIXAR'}`:`${bit} · PAS/ATURAR`;
   p.logs.unshift({time:new Date().toLocaleTimeString('ca-ES',{hour12:false}),source:address,sourceId:`${id} · ${channelLabel(b,channel)}`,ga,value,service:'GroupValueWrite',dest:received.join(', ')||'Sense receptor'});p.logs=p.logs.slice(0,80);
   return {ok:received.length>0,msg:received.length?`Ordre ${action==='up'?'de pujada':action==='down'?'de baixada':'d’aturada'} rebuda per ${received.length} actuador(s).`:'Telegram enviat, però no hi ha actuador de persiana amb el mateix grup i DPT.'};
@@ -162,10 +235,12 @@ export function pressShutter(p,id,action){
  const idx=action==='stop'?1:0,obj=objectConfig(sender,idx)?.loaded;
  if(!obj||!isGroup(obj.ga)||obj.dpt!==defaultDpt('blindButton',idx))return {ok:false,msg:'Cal descarregar els grups de moviment i aturada al pulsador.'};
  const received=[];
- for(const act of installed(p,'blindAct')){
-  const cfg=objectConfig(act,idx)?.loaded;
+ for(const {act,channel} of shutterUnits(p)){
+  const cfg=objectConfig(act,channel*4+idx)?.loaded;
   if(!e.status[act.id]?.powered||!isAddress(act.config.loaded.address)||act.config.loaded.address===sender.config.loaded.address||e.duplicates.has(act.config.loaded.address)||cfg?.ga!==obj.ga||cfg?.dpt!==obj.dpt)continue;
-  act.shutterDirection=action;received.push(act.id);
+  setShutterControl(act,channel,action);
+  if(action==='stop'){const motor=motorForActuator(p,act.id,e,channel);if(motor)logShutterFeedback(p,act,motor,channel);}
+  received.push(act.id+(act.model==='blindAct2'?` · ${'AB'[channel]}`:''));
  }
  const value=action==='up'?'0 · PUJAR':action==='down'?'1 · BAIXAR':'STOP';
  p.logs.unshift({time:new Date().toLocaleTimeString('ca-ES',{hour12:false}),source:sender.config.loaded.address,sourceId:`${id} · ${action.toUpperCase()}`,ga:obj.ga,value,service:'GroupValueWrite',dest:received.join(', ')||'Sense receptor'});p.logs=p.logs.slice(0,80);
@@ -175,7 +250,23 @@ export function pressShutter(p,id,action){
 export function advanceShutters(p,seconds){
  if(!Number.isFinite(seconds)||seconds<=0||seconds>10)return false;
  const e=evaluate(p);let changed=false;
- for(const motor of installed(p,'shutter')){const s=e.status[motor.id];if(!s?.moving)continue;const next=Math.max(0,Math.min(100,motor.shadePosition+(s.direction==='up'?-1:1)*100*seconds/motor.travelSec));if(next!==motor.shadePosition){motor.shadePosition=next;changed=true;}}
+ for(const motor of installed(p,'shutter')){
+  const s=e.status[motor.id];if(!s?.moving)continue;
+  const unit=shutterUnits(p).find(({act,channel})=>shutterDirection(act,channel)===s.direction&&motorForActuator(p,act.id,e,channel)?.id===motor.id);
+  const act=unit?.act,channel=unit?.channel??0;
+  const previous=motor.shadePosition,step=(s.direction==='up'?-1:1)*100*seconds/motor.travelSec;
+  let next=Math.max(0,Math.min(100,previous+step));
+  const target=act?shutterTarget(act,channel):null;
+  if(Number.isFinite(target))next=s.direction==='up'?Math.max(next,target):Math.min(next,target);
+  if(next!==previous){motor.shadePosition=next;changed=true;}
+  const reached=Number.isFinite(target)&&Math.abs(next-target)<0.001;
+  const limit=next===0||next===100;
+  if(act&&(reached||limit)){
+   setShutterControl(act,channel,'stop');
+   logShutterFeedback(p,act,motor,channel);
+   changed=true;
+  }
+ }
  return changed;
 }
 export function saveProject(p){return JSON.parse(JSON.stringify({...p,logs:[]}));}
@@ -184,7 +275,7 @@ export function loadProject(raw){
  if(raw.schema==='teclab-knx-v0.1')return migrateLegacy(raw);
  if(raw.schema!==SCHEMA||!Array.isArray(raw.order)||raw.order.length>200)throw Error('Versió de projecte incompatible.');
  const p=createProject();const seen=new Set();
- for(const id of raw.order){if(typeof id!=='string'||!/^u\d{1,6}$/.test(id)||seen.has(id))throw Error('Identificador de dispositiu invàlid.');const d=raw.devices?.[id];if(!CATALOG[d?.model])throw Error('Model de dispositiu desconegut.');if(CATALOG[d.model].single&&installed(p,d.model).length)throw Error('Equip únic repetit.');seen.add(id);const m=CATALOG[d.model];const x=Number(d.position?.x),y=Number(d.position?.y);p.devices[id]={id,model:d.model,position:{x:Number.isFinite(x)?Math.max(12,Math.min(BOARD.width-m.w-10,x)):300,y:m.mount==='din'?(BOARD.dinRows.includes(y)?y:BOARD.dinRows[0]):m.mount==='wall'?(Number.isFinite(y)?Math.max(BOARD.wallTop+62,Math.min(BOARD.height-m.h-20,y)):BOARD.wallTop+80):(Number.isFinite(y)?Math.max(80,Math.min(BOARD.wallTop-m.h-20,y)):BOARD.sourceY)},protection:d.protection===true,relay:d.relay===true,relays:d.model==='act4'?Array.from({length:4},(_,i)=>d.relays?.[i]===true):null,shutterDirection:d.model==='blindAct'&&['up','down'].includes(d.shutterDirection)?d.shutterDirection:'stop',shadePosition:d.model==='shutter'&&Number.isFinite(d.shadePosition)?Math.max(0,Math.min(100,d.shadePosition)):50,travelSec:d.model==='shutter'&&Number.isFinite(d.travelSec)?Math.max(5,Math.min(60,d.travelSec)):12,config:PROGRAMMABLE.has(d.model)?blankConfig(channelCount(d.model),d.model):null};
+ for(const id of raw.order){if(typeof id!=='string'||!/^u\d{1,6}$/.test(id)||seen.has(id))throw Error('Identificador de dispositiu invàlid.');const d=raw.devices?.[id];if(!CATALOG[d?.model])throw Error('Model de dispositiu desconegut.');if(CATALOG[d.model].single&&installed(p,d.model).length)throw Error('Equip únic repetit.');seen.add(id);const m=CATALOG[d.model];const x=Number(d.position?.x),y=Number(d.position?.y);p.devices[id]={id,model:d.model,position:{x:Number.isFinite(x)?Math.max(12,Math.min(BOARD.width-m.w-10,x)):300,y:m.mount==='din'?(BOARD.dinRows.includes(y)?y:BOARD.dinRows[0]):m.mount==='wall'?(Number.isFinite(y)?Math.max(BOARD.wallTop+62,Math.min(BOARD.height-m.h-20,y)):BOARD.wallTop+80):(Number.isFinite(y)?Math.max(80,Math.min(BOARD.wallTop-m.h-20,y)):BOARD.sourceY)},protection:d.protection===true,relay:d.relay===true,relays:d.model==='act4'?Array.from({length:4},(_,i)=>d.relays?.[i]===true):null,shutterDirection:d.model==='blindAct'&&['up','down'].includes(d.shutterDirection)?d.shutterDirection:'stop',shutterTarget:d.model==='blindAct'&&Number.isFinite(d.shutterTarget)?Math.max(0,Math.min(100,d.shutterTarget)):null,shutterDirections:d.model==='blindAct2'?[0,1].map(i=>['up','down'].includes(d.shutterDirections?.[i])?d.shutterDirections[i]:'stop'):null,shutterTargets:d.model==='blindAct2'?[0,1].map(i=>Number.isFinite(d.shutterTargets?.[i])?Math.max(0,Math.min(100,d.shutterTargets[i])):null):null,shadePosition:d.model==='shutter'&&Number.isFinite(d.shadePosition)?Math.max(0,Math.min(100,d.shadePosition)):50,travelSec:d.model==='shutter'&&Number.isFinite(d.travelSec)?Math.max(5,Math.min(60,d.travelSec)):12,config:PROGRAMMABLE.has(d.model)?blankConfig(channelCount(d.model),d.model):null};
   if(PROGRAMMABLE.has(d.model))for(const part of ['draft','loaded'])for(const key of ['address','ga','dpt','value'])if(typeof d.config?.[part]?.[key]==='string')p.devices[id].config[part][key]=d.config[part][key].slice(0,32);
   if(PROGRAMMABLE.has(d.model)&&channelCount(d.model)>1)for(let i=0;i<channelCount(d.model);i++)for(const part of ['draft','loaded'])for(const key of ['ga','dpt','value']){
    const val=d.config?.channels?.[i]?.[part]?.[key];if(typeof val==='string')p.devices[id].config.channels[i][part][key]=val.slice(0,32);

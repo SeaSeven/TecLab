@@ -86,7 +86,7 @@ test('reposicionant els borns no altera les connexions desades ni els estats del
 });
 
 // v0.3.0 — persianes KNX
-import {pressShutter,advanceShutters} from './engine.js';
+import {pressShutter,sendShutterPosition,validPercent,percentByte,advanceShutters,motorForActuator} from './engine.js';
 function buildShutter(){
  const p=createProject(),ids={};for(const model of ['mains','mcb','rcd','psu','blindButton','blindAct','shutter']){
   const r=addDevice(p,model);assert.equal(r.ok,true,r.msg);ids[model]=r.id;
@@ -229,7 +229,7 @@ test('el pulsador no mou la persiana si no coincideixen el grup o el DPT',()=>{
  assert.equal(p.devices[ids.blindAct].shutterDirection,'stop');
 });
 test('DPT no permès es rebutja i no altera els DPT carregats',()=>{
- const {p,ids}=genericShutter();const b=p.devices[ids.button4];b.config.channels[0].draft.dpt='5.001';
+ const {p,ids}=genericShutter();const b=p.devices[ids.button4];b.config.channels[0].draft.dpt='9.001';
  const r=downloadApplication(p,ids.button4);assert.equal(r.ok,false);assert.match(r.msg,/DPT incompatible/);
  assert.equal(b.config.channels[0].loaded.dpt,'1.008');
 });
@@ -255,4 +255,189 @@ test('PROG manté l’estat fins a una segona pulsació o una descàrrega d’ad
  p.devices[a].config.draft.address='1.1.100';
  assert.equal(downloadAddress(p,a).ok,true);
  assert.equal(p.devices[a].config.programLed,false,'Descarregar adreça tanca el mode de programació');
+});
+
+// LAB-013 v0.3.2 · Posicionament absolut DPT 5.001.
+function positionShutter(){
+ const {p,ids}=buildShutter();
+ for(const model of ['blindButton','blindAct']){
+  const d=p.devices[ids[model]];
+  const pos=objectConfig(d,2);pos.draft.ga='2/0/3';
+  if(model==='blindButton')pos.draft.value='35';
+  if(model==='blindAct')objectConfig(d,3).draft.ga='2/0/4';
+  assert.equal(downloadApplication(p,d.id).ok,true);
+ }
+ return {p,ids};
+}
+test('DPT de posició: 0–100 % amb codificació octet',()=>{
+ assert.equal(CATALOG.blindButton.objects[2].dpt,'5.001');
+ assert.equal(CATALOG.blindAct.objects[2].dpt,'5.001');
+ assert.equal(CATALOG.blindAct.objects[3].direction,'send');
+ for(const x of ['0','1','50','99','100'])assert.equal(validPercent(x),true);
+ for(const x of ['','-1','101','35.5','abc'])assert.equal(validPercent(x),false);
+ assert.equal(percentByte(0),0);assert.equal(percentByte(100),255);assert.equal(percentByte(50),128);
+});
+test('la posició percentual requereix un grup descarregat i entrada vàlida',()=>{
+ const {p,ids}=buildShutter();
+ assert.equal(sendShutterPosition(p,ids.blindButton,40).ok,false,'No hi ha grup de posició carregat');
+ const {p:full,ids:ref}=positionShutter();
+ for(const x of ['',-1,101,12.4,'foo'])assert.equal(sendShutterPosition(full,ref.blindButton,x).ok,false);
+ assert.equal(sendShutterPosition(full,ref.blindButton,40).ok,true);
+ assert.equal(full.devices[ref.blindAct].shutterTarget,40);
+});
+test('l’actuador situa la persiana al 25 % i obre els contactes automàticament',()=>{
+ const {p,ids}=positionShutter(),act=p.devices[ids.blindAct],motor=p.devices[ids.shutter];
+ assert.equal(motorForActuator(p,act.id)?.id,motor.id);
+ assert.equal(sendShutterPosition(p,ids.blindButton,'25').ok,true);
+ assert.equal(act.shutterDirection,'up');
+ assert.equal(advanceShutters(p,3),true);
+ assert.equal(motor.shadePosition,25);
+ assert.equal(act.shutterDirection,'stop');
+ assert.equal(act.shutterTarget,null);
+ assert.equal(evaluate(p).status[motor.id].moving,false);
+ assert.equal(advanceShutters(p,1),false);
+ assert.equal(p.logs[0].ga,'2/0/4','Retorn de posició en grup independent');
+ assert.match(p.logs[0].value,/25 %/);
+});
+test('l’actuador pot anar fins a 100 %, 0 % o aturar-se al valor intermig',()=>{
+ const {p,ids}=positionShutter(),act=p.devices[ids.blindAct],motor=p.devices[ids.shutter];
+ assert.equal(sendShutterPosition(p,ids.blindButton,100).ok,true);
+ advanceShutters(p,9);assert.equal(motor.shadePosition,100);assert.equal(act.shutterDirection,'stop');
+ assert.equal(sendShutterPosition(p,ids.blindButton,0).ok,true);
+ advanceShutters(p,9);assert.equal(motor.shadePosition,25);assert.equal(act.shutterDirection,'up');
+ advanceShutters(p,9);assert.equal(motor.shadePosition,0);assert.equal(act.shutterDirection,'stop');
+});
+test('les ordres manuals anul·len una posició pendent',()=>{
+ const {p,ids}=positionShutter(),act=p.devices[ids.blindAct],motor=p.devices[ids.shutter];
+ sendShutterPosition(p,ids.blindButton,90);advanceShutters(p,2);
+ assert.equal(motor.shadePosition,50+200/12);
+ assert.equal(pressShutter(p,ids.blindButton,'stop').ok,true);
+ assert.equal(act.shutterTarget,null);assert.equal(act.shutterDirection,'stop');
+ assert.equal(p.logs[0].ga,'2/0/2');
+ assert.equal(advanceShutters(p,5),false);
+ assert.equal(pressShutter(p,ids.blindButton,'up').ok,true);
+ assert.equal(act.shutterTarget,null);advanceShutters(p,2);assert.ok(motor.shadePosition<50+200/12);
+});
+test('sense neutre o PE no inicia el posicionament percentual',()=>{
+ for(const k of ['n','pe']){
+  const {p,ids}=positionShutter(),motor=ids.shutter;
+  p.wires=p.wires.filter(w=>![w.a,w.b].includes(`${motor}:${k}`));
+  const r=sendShutterPosition(p,ids.blindButton,80);
+  assert.equal(r.ok,false);assert.equal(p.devices[ids.blindAct].shutterDirection,'stop');
+  assert.equal(advanceShutters(p,2),false);
+ }
+});
+test('sense coincidència de grup el DPT 5.001 no mou cap motor',()=>{
+ const {p,ids}=positionShutter(),act=p.devices[ids.blindAct];
+ objectConfig(act,2).loaded.ga='2/0/78';
+ assert.equal(sendShutterPosition(p,ids.blindButton,40).ok,false);
+ assert.equal(act.shutterTarget,null);
+});
+test('pulsador genèric pot enviar una posició fixa després de programar-la',()=>{
+ const {p,ids}=positionShutter(),b=addDevice(p,'button2').id;
+ for(const k of ['p','m'])assert.equal(connect(p,`${ids.psu}:${k}`,`${b}:${k}`).ok,true);
+ const d=p.devices[b];d.config.draft.address='1.1.88';toggleProgram(p,b);assert.equal(downloadAddress(p,b).ok,true);
+ const cfg=objectConfig(d,1);cfg.draft.ga='2/0/3';cfg.draft.dpt='5.001';cfg.draft.value='';
+ assert.equal(downloadApplication(p,b).ok,false,'Percentatge obligatori');
+ cfg.draft.value='63';assert.equal(downloadApplication(p,b).ok,true);
+ assert.equal(pressButton(p,b,1).ok,true);assert.equal(p.devices[ids.blindAct].shutterTarget,63);
+});
+test('els projectes anteriors es poden recuperar i els nous conserven la destinació',()=>{
+ const {p,ids}=positionShutter();sendShutterPosition(p,ids.blindButton,83);advanceShutters(p,1);
+ const restored=loadProject(saveProject(p));
+ assert.equal(restored.devices[ids.blindAct].shutterTarget,83);
+ assert.equal(objectConfig(restored.devices[ids.blindAct],3).loaded.ga,'2/0/4');
+ assert.equal(objectConfig(restored.devices[ids.blindButton],2).loaded.ga,'2/0/3');
+ assert.equal(advanceShutters(restored,2),true);
+ assert.ok(restored.devices[ids.shutter].shadePosition>p.devices[ids.shutter].shadePosition);
+ const prev=buildShutter();const old=loadProject(saveProject(prev.p));
+ assert.equal(objectConfig(old.devices[prev.ids.blindAct],2).loaded.ga,'');
+ assert.equal(objectConfig(old.devices[prev.ids.blindAct],3).loaded.ga,'');
+ assert.equal(pressShutter(old,prev.ids.blindButton,'down').ok,true);
+});
+
+// v0.3.3 · Actuador genèric de persiana de dos canals i catàleg únic.
+function buildTwoShutters(){
+ const p=createProject(),ids={};for(const model of ['mains','mcb','rcd','psu','blindButton','blindButton','blindAct2','shutter','shutter']){
+  const r=addDevice(p,model);assert.equal(r.ok,true,r.msg);(ids[model]??=[]).push(r.id);
+ }
+ const ref=(model,ch,port)=>`${ids[model][ch]}:${port}`;
+ const w=(a,b)=>assert.equal(connect(p,a,b).ok,true,`${a} → ${b}`);
+ for(const k of ['l','n'])w(ref('mains',0,k),ref('mcb',0,k+'i'));
+ for(const k of ['l','n'])w(ref('mcb',0,k+'o'),ref('rcd',0,k+'i'));
+ for(const k of ['l','n'])w(ref('rcd',0,k+'o'),ref('psu',0,k));
+ for(let ch=0;ch<2;ch++){
+  const suffix='AB'[ch],sender=ids.blindButton[ch],motor=ids.shutter[ch],act=ids.blindAct2[0];
+  for(const k of ['p','m'])w(`${ids.psu[0]}:${k}`,`${sender}:${k}`);
+  w(`${ids.rcd[0]}:lo`,`${act}:in${suffix}`);
+  w(`${act}:up${suffix}`,`${motor}:up`);w(`${act}:down${suffix}`,`${motor}:down`);
+  w(`${ids.rcd[0]}:no`,`${motor}:n`);w(`${ids.mains[0]}:pe`,`${motor}:pe`);
+  const b=p.devices[sender];b.config.draft.address=`1.1.${50+ch}`;assert.equal(toggleProgram(p,sender).ok,false,'no bus until powered');
+ }
+ const actuator=p.devices[ids.blindAct2[0]];
+ for(const k of ['p','m'])w(`${ids.psu[0]}:${k}`,`${actuator.id}:${k}`);
+ toggleProtection(p,ids.mcb[0]);toggleProtection(p,ids.rcd[0]);
+ for(let ch=0;ch<2;ch++){
+  const sender=p.devices[ids.blindButton[ch]];assert.equal(toggleProgram(p,sender.id).ok,true);assert.equal(downloadAddress(p,sender.id).ok,true);
+  for(let i=0;i<3;i++)objectConfig(sender,i).draft.ga=`2/${ch}/${i+1}`;
+  objectConfig(sender,2).draft.value='';
+  assert.equal(downloadApplication(p,sender.id).ok,true);
+ }
+ actuator.config.draft.address='1.1.60';assert.equal(toggleProgram(p,actuator.id).ok,true);assert.equal(downloadAddress(p,actuator.id).ok,true);
+ for(let ch=0;ch<2;ch++)for(let i=0;i<4;i++)objectConfig(actuator,ch*4+i).draft.ga=`2/${ch}/${i+1}`;
+ assert.equal(downloadApplication(p,actuator.id).ok,true);
+ return {p,ids,actuator,ref};
+}
+test('el catàleg conté els dos actuadors de persiana i guia específica de dos canals',()=>{
+ assert.ok(CATALOG.blindAct2);assert.ok(DEVICE_GUIDES.blindAct2);
+ assert.equal(CATALOG.blindAct2.channels,8);
+ assert.deepEqual(CATALOG.blindAct2.ports.filter(x=>x.connector==='screw').map(x=>x.id),['inA','upA','downA','inB','upB','downB']);
+ assert.equal(CATALOG.blindAct2.ports.some(x=>x.kind==='ac-n'),false);
+ for(let i=0;i<8;i++)assert.equal(CATALOG.blindAct2.objects[i].dpt,['1.008','1.007','5.001','5.001'][i%4]);
+});
+test('dos motors amb un actuador de dues persianes tenen alimentació i canals independents',()=>{
+ const {p,ids,actuator}=buildTwoShutters(),e=evaluate(p);
+ assert.ok(e.ready);assert.equal(e.controlledShutters.size,2);
+ assert.equal(actuator.shutterDirections.length,2);
+ assert.equal(actuator.config.channels.length,8);
+ assert.equal(e.status[ids.shutter[0]].direction,'stop');assert.equal(e.status[ids.shutter[1]].direction,'stop');
+});
+test('dos canals: ordre manual A no modifica B i viceversa',()=>{
+ const {p,ids,actuator}=buildTwoShutters();
+ assert.equal(pressShutter(p,ids.blindButton[0],'up').ok,true);
+ assert.deepEqual(actuator.shutterDirections,['up','stop']);advanceShutters(p,3);
+ assert.equal(p.devices[ids.shutter[0]].shadePosition,25);assert.equal(p.devices[ids.shutter[1]].shadePosition,50);
+ assert.equal(pressShutter(p,ids.blindButton[1],'down').ok,true);
+ assert.deepEqual(actuator.shutterDirections,['up','down']);advanceShutters(p,3);
+ assert.equal(p.devices[ids.shutter[0]].shadePosition,0);assert.equal(p.devices[ids.shutter[1]].shadePosition,75);
+});
+test('dos canals: destinació absoluta i retorn al canal correcte',()=>{
+ const {p,ids,actuator}=buildTwoShutters();
+ assert.equal(sendShutterPosition(p,ids.blindButton[0],30).ok,true);
+ assert.equal(sendShutterPosition(p,ids.blindButton[1],88).ok,true);
+ assert.deepEqual(actuator.shutterTargets,[30,88]);
+ advanceShutters(p,4);assert.equal(p.devices[ids.shutter[0]].shadePosition,30);
+ assert.ok(p.devices[ids.shutter[1]].shadePosition>75);
+ assert.equal(actuator.shutterDirections[0],'stop');assert.equal(actuator.shutterDirections[1],'down');
+ advanceShutters(p,4);assert.equal(p.devices[ids.shutter[1]].shadePosition,88);
+ assert.equal(actuator.shutterDirections[1],'stop');
+ assert.ok(p.logs.some(l=>l.ga==='2/0/4'&&l.value.includes('30 %')));
+ assert.ok(p.logs.some(l=>l.ga==='2/1/4'&&l.value.includes('88 %')));
+});
+test('dos canals: sense fase comuna B, A funciona però B no rep ordres de posició',()=>{
+ const {p,ids,actuator}=buildTwoShutters();
+ p.wires=p.wires.filter(w=>!([w.a,w.b].includes(`${actuator.id}:inB`)));
+ assert.equal(sendShutterPosition(p,ids.blindButton[0],10).ok,true);
+ assert.equal(sendShutterPosition(p,ids.blindButton[1],10).ok,false);
+ advanceShutters(p,5);
+ assert.equal(p.devices[ids.shutter[0]].shadePosition,10);assert.equal(p.devices[ids.shutter[1]].shadePosition,50);
+});
+test('dos canals: exportació i importació conserven totes les configuracions',()=>{
+ const {p,ids,actuator}=buildTwoShutters();sendShutterPosition(p,ids.blindButton[1],90);advanceShutters(p,2);
+ const q=loadProject(saveProject(p));const a=q.devices[actuator.id];
+ assert.deepEqual(a.shutterTargets,[null,90]);assert.deepEqual(a.shutterDirections,['stop','down']);
+ assert.equal(objectConfig(a,6).loaded.ga,'2/1/3');
+ assert.equal(objectConfig(a,7).loaded.ga,'2/1/4');
+ assert.equal(evaluate(q).controlledShutters.size,2);
+ assert.equal(advanceShutters(q,2),true);
 });
