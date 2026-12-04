@@ -331,3 +331,158 @@
 #knx-app .material-item .material-item-head{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
 @media(max-width:620px){.material-section .material-grid{grid-template-columns:minmax(0,1fr)}.material-section .material-item{aspect-ratio:1.22;min-height:195px;max-height:255px;padding:11px}.material-item-center{grid-template-columns:80px minmax(0,1fr);gap:12px}.material-item-actions .btn svg{display:block}.material-item-head strong{font-size:13px}.material-tech span{font-size:12px}.material-tech small{font-size:10px}}
 @media(max-width:360px){.material-section .material-item{aspect-ratio:1.08}.material-item-actions .btn svg{display:block}}
+
+/* Biblioteca KNX DPT · consulta: modal i resum de Fonaments */
+.dpt-entrypoint{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 15px;margin:12px 0 16px;border:1px solid #aacbd1;border-radius:12px;background:#eef7f7}
+.dpt-entrypoint p{margin:4px 0 0;color:#44616d;font-size:.88rem}
+.dpt-entrypoint strong{color:#193947}
+.dpt-entrypoint .btn{white-space:nowrap;display:inline-flex;gap:7px;align-items:center}
+.dpt-mini-table{width:100%;border-collapse:collapse;font-size:.89rem}
+.dpt-mini-table th,.dpt-mini-table td{text-align:left;padding:9px 10px;border-bottom:1px solid #d5e4e6;vertical-align:top}
+.dpt-mini-table th{color:#345562}
+.dpt-backdrop{position:fixed;inset:0;z-index:2100;background:#081c28b8;display:flex;justify-content:center;align-items:center;padding:clamp(7px,2vw,22px)}
+.dpt-dialog{background:#f8fbfb;color:#183442;width:min(1140px,100%);height:min(820px,94dvh);display:flex;flex-direction:column;border-radius:16px;box-shadow:0 25px 80px #06131e75;overflow:hidden;border:1px solid #bed3da}
+.dpt-dialog button:focus-visible,.dpt-dialog input:focus-visible,.dpt-dialog select:focus-visible{outline:3px solid #1b7a82;outline-offset:1px}
+.dpt-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px 12px;border-bottom:1px solid #d1dfe3}
+.dpt-header small{font-weight:750;color:#286e7b;text-transform:uppercase;letter-spacing:.04em}
+.dpt-header h2{color:#123743;margin:5px 0 6px;font-size:clamp(20px,2.4vw,27px)}
+.dpt-header p{margin:0;color:#52717c;font-size:.9rem}
+.dpt-header .btn{flex-shrink:0}
+.dpt-controls{display:grid;grid-template-columns: minmax(160px,1fr) minmax(130px,190px) minmax(130px,185px);gap:10px;padding:14px 24px;align-items:end;border-bottom:1px solid #d3e2e5;background:#f1f8f8}
+.dpt-controls label{display:grid;gap:4px;font-size:.76rem;font-weight:700;color:#365867}
+.dpt-controls .field{width:100%;min-width:0;background:#fff;color:#12333e}
+.dpt-mode{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 24px;border-bottom:1px solid #d3e2e5}
+.dpt-mode button{border:1px solid #c9dce1;border-radius:9px;background:#fff;color:#2e5160;padding:7px 12px;font-weight:680;cursor:pointer}
+.dpt-mode button[aria-pressed=true]{background:#176a73;border-color:#176a73;color:#fff}
+.dpt-mode .dpt-result-count{color:#476570;margin-left:auto;font-size:.82rem}
+.dpt-body{display:grid;grid-template-columns:minmax(230px,39%) minmax(0,1fr);flex:1;min-height:0}
+.dpt-results{overflow:auto;padding:12px;border-right:1px solid #d4e3e5;overscroll-behavior:contain}
+.dpt-result{width:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:#fff;color:#203f4b;border:1px solid #d9e7ea;border-radius:10px;padding:10px 12px;margin:0 0 7px;cursor:pointer}
+.dpt-result strong{color:#114c61;font-size:.9rem;display:block}
+.dpt-result span{font-size:.83rem;color:#436573;line-height:1.35;display:block}
+.dpt-result small{white-space:nowrap;font-size:.74rem;color:#55737d}
+.dpt-result[aria-pressed=true]{background:#e5f4f3;border-color:#16848a;box-shadow:inset 3px 0 #16848a}
+.dpt-detail{overflow:auto;padding:20px 24px;overscroll-behavior:contain}
+.dpt-detail h3{margin:6px 0 14px;font-size:1.24rem;color:#183949}
+.dpt-detail .dpt-code{display:inline-block;background:#dcebef;border-radius:8px;color:#0f5261;font-weight:750;padding:6px 10px}
+.dpt-detail .dpt-status{display:inline-block;font-size:.75rem;font-weight:750;border:1px solid #bfd4d9;border-radius:999px;padding:4px 9px;margin-left:8px;color:#56707a}
+.dpt-detail .dpt-status.disponible{color:#116b50;background:#e4f5ee;border-color:#acd9c3}
+.dpt-detail .dpt-status.previst{color:#805b09;background:#fcf1d9;border-color:#ead29a}
+.dpt-data{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.dpt-data div{background:#edf5f5;border:1px solid #d5e6e8;border-radius:9px;padding:11px}
+.dpt-data div.wide{grid-column:span 2}
+.dpt-data small{display:block;color:#567581;margin-bottom:5px}
+.dpt-data strong{display:block;color:#1a3e4b;font-size:.9rem}
+.dpt-detail .dpt-note{background:#fff;border-left:3px solid #60a6ae;padding:12px 13px;font-size:.9rem;line-height:1.55}
+.dpt-footer{border-top:1px solid #d2e0e3;padding:10px 22px;font-size:.77rem;line-height:1.5;color:#516b76;background:#eef6f6}
+.dpt-footer a{color:#165e6c;text-decoration:underline}
+.dpt-empty{padding:22px;color:#56717b}
+@media(max-width:700px){.dpt-backdrop{padding:4px}.dpt-dialog{height:98dvh;border-radius:10px}.dpt-header{padding:12px 14px}.dpt-header h2{font-size:20px}.dpt-header p{font-size:.81rem}.dpt-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 12px}.dpt-controls label:first-child{grid-column:span 2}.dpt-mode{padding:8px 12px}.dpt-body{display:flex;flex-direction:column}.dpt-results{max-height:30%;border-right:0;border-bottom:1px solid #d4e3e5}.dpt-detail{flex:1;padding:13px}.dpt-data{grid-template-columns:1fr}.dpt-data div.wide{grid-column:span 1}.dpt-footer{padding:7px 12px}}
+
+/* LAB-013 v0.4.0: receptors LED i regulació */
+.dimmable-badge{display:inline-flex;align-items:center;gap:3px;background:#d9f2ee;color:#126766;border:1px solid #61aaa6;border-radius:20px;padding:2px 6px;font-size:9px;font-weight:800;letter-spacing:.025em;white-space:nowrap}
+.material-item-head .dimmable-badge{margin-left:auto}
+.dim-level{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;margin:10px 0}
+.dim-level strong{font-size:26px;color:#0c7674}
+.dim-level span{font-size:12px;color:#58717c}
+.dim-level progress{grid-column:1/-1;width:100%;height:13px;accent-color:#0a8c81}
+[data-press]{touch-action:none;cursor:pointer}
+@media (max-width:460px){.material-item-head .dimmable-badge{font-size:8px;padding:1px 5px}}
+
+@keyframes led-incompatible-flicker{0%,32%,64%,100%{opacity:.95}17%,47%,78%{opacity:.12}}
+.lamp-incompatible .room-lamp-bulb,.lamp-incompatible .room-lamp-glow{animation:led-incompatible-flicker 1.1s steps(1,end) infinite}
+@media (prefers-reduced-motion:reduce){.lamp-incompatible .room-lamp-bulb,.lamp-incompatible .room-lamp-glow{animation:none}}
+/* Al catàleg mòbil, primera fila de selecció i fitxa tècnica a sota. */
+@media (max-width:600px){
+ .catalog-body{display:flex;flex-direction:column;overflow-y:auto;min-height:0;grid-template-columns:none}
+ .catalog-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:0 0 auto;max-height:164px;overflow-y:auto;border-right:0;border-bottom:1px solid #d8e5e7;gap:6px;padding:8px}
+ .catalog-product{padding:7px;min-width:0;align-items:center}
+ .catalog-product-symbol{width:26px;flex-shrink:0}
+ .catalog-product-symbol .knx-symbol{width:26px;height:33px}
+ .catalog-product-name{font-size:11px}
+ .catalog-product-meta{font-size:9px}
+ .catalog-details{padding:12px;overflow:visible}
+}
+
+/* LAB-013 v0.4.1 · Programa visualment, selecciona equips i gestiona topologia/grups. */
+#knx-app .program-main{min-width:0}
+#knx-app .program-main>.section-heading{align-items:center;gap:12px;flex-wrap:wrap}
+#knx-app .program-main>.section-heading h2{margin-bottom:3px}
+#knx-app .program-main>.section-heading p{margin:0}
+#knx-app .program-help-toggle{margin-left:auto;white-space:nowrap}
+#knx-app .program-help{border:1px solid #accbd2;border-radius:12px;background:#edf8f7;padding:15px 20px;margin:12px 0;color:#315b68;font-size:13px;line-height:1.55}
+#knx-app .program-help h3{margin:0 0 8px}
+#knx-app .program-help p{margin:7px 0}
+#knx-app .program-tools{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #b8cfd5;padding:7px 0 10px;margin-bottom:12px}
+#knx-app .program-tools button{border:1px solid transparent;border-radius:9px;padding:10px 13px;background:transparent;color:#365665;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
+#knx-app .program-tools button:hover{border-color:#9bbdc4;background:#e8f4f4}
+#knx-app .program-tools button.active{border-color:#8ebfc0;background:#dff0ef;color:#076f6f}
+#knx-app .program-layout{display:grid;grid-template-columns:minmax(205px,270px) minmax(0,1fr);align-items:start;gap:15px;margin-top:12px}
+#knx-app .program-device-sidebar{border:1px solid #bfd2d8;background:#f4f8f8;border-radius:12px;padding:12px;min-width:0;position:sticky;top:calc(var(--lab-subtabs-height,64px) + 32px);max-height:calc(100vh - var(--lab-subtabs-height,64px) - 48px);overflow-y:auto}
+#knx-app .program-side-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;color:#245060}
+#knx-app .program-side-heading small{font-size:11px;color:#637c89}
+#knx-app .program-device-sidebar>.field{width:100%;margin-bottom:8px;min-width:0}
+#knx-app .program-visible-tools{display:flex;gap:6px;margin-bottom:11px;flex-wrap:wrap}
+#knx-app .program-visible-tools .btn{font-size:11px;padding:6px 9px}
+#knx-app .program-device-options{display:grid;gap:6px}
+#knx-app .program-device-option{display:grid;grid-template-columns:16px minmax(0,1fr) 8px;gap:9px;align-items:center;border:1px solid #d5e0e1;border-radius:9px;background:white;padding:10px 8px;cursor:pointer;min-width:0}
+#knx-app .program-device-option.is-selected{border-color:#0f9189;background:#e9f5f4}
+#knx-app .program-device-option strong{display:block;color:#264957;font-size:12px;line-height:1.3}
+#knx-app .program-device-option small{display:block;font-size:11px;color:#657e85;margin-top:3px;overflow-wrap:anywhere}
+#knx-app .program-device-option input{margin:0;accent-color:#078d84}
+#knx-app .program-device-content{min-width:0;display:grid;gap:12px}
+#knx-app .program-device-content .device-config{margin:0;min-width:0}
+#knx-app .program-device-content .channel-configs{display:grid;gap:8px}
+#knx-app .program-device-content .channel-config{margin:0}
+#knx-app .program-device-content .device-config .section-heading{gap:7px;align-items:center;flex-wrap:wrap}
+#knx-app .dpt-field-size{display:block;color:#526e78;margin:4px 0 0;font-size:11px;font-weight:700}
+#knx-app .program-empty{border:1px dashed #91bbc0;border-radius:12px;text-align:center;padding:35px 20px;color:#536e79}
+#knx-app .program-empty p{margin:7px 0 0}
+#knx-app .project-structure-grid{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);gap:15px;align-items:start;margin-top:12px}
+#knx-app .project-tree,#knx-app .project-editor{min-width:0;border:1px solid #c0d3d9;border-radius:12px;background:#fbfdfd;padding:15px}
+#knx-app .project-tree{max-height:650px;overflow-y:auto}
+#knx-app .project-tree h3,#knx-app .project-editor h3{margin:0 0 12px;color:#244958;font-size:17px}
+#knx-app .project-tree summary{cursor:pointer;padding:9px;border-radius:6px;color:#375e6c;font-size:13px}
+#knx-app .project-tree details{border-left:2px solid #a7c7ce;margin:5px 0 6px 8px;padding-left:9px}
+#knx-app .project-tree summary small{color:#718b94;margin-left:7px}
+#knx-app .topo-device,#knx-app .group-address-item{width:100%;text-align:left;display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;align-items:center;border:1px solid #dae5e7;border-radius:8px;background:#fff;margin:5px 0;padding:9px 10px;color:#2c5361;cursor:pointer;font-size:12px}
+#knx-app .topo-device.selected,#knx-app .group-address-item.selected{background:#e2f2ef;border-color:#0e9185}
+#knx-app .topo-device small,#knx-app .group-address-item small{font-size:10px;color:#567c86}
+#knx-app .project-editor .muted{margin:0 0 15px}
+#knx-app .project-form{border:1px solid #d0e0e3;border-radius:10px;background:#f5faf9;padding:12px;margin:0 0 14px}
+#knx-app .project-form h4{margin:0 0 11px;font-size:13px;color:#305766}
+#knx-app .project-form h4 small{color:#758e97}
+#knx-app .project-form-row{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+#knx-app .project-form-row label{flex:1 1 125px;min-width:0;display:grid;gap:5px;font-size:12px;color:#456a78}
+#knx-app .project-form-row .field{width:100%;min-width:0;font-size:13px}
+#knx-app .project-form-row button{flex:0 0 auto;min-height:37px}
+#knx-app .project-form .tiny{font-size:11px;line-height:1.4;margin:8px 0 0}
+#knx-app .group-link{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #dae4e6}
+#knx-app .group-link span{min-width:0}
+#knx-app .group-link strong,#knx-app .group-link small{display:block;font-size:12px;overflow-wrap:anywhere}
+#knx-app .group-link small{color:#657f8a;font-size:11px;margin-top:3px}
+#knx-app .group-links{margin-bottom:14px}
+#knx-app .group-warning{font-size:12px;color:#9b333d;background:#fff0ed;border-radius:8px;padding:9px}
+@media (max-width:780px){#knx-app .program-layout,#knx-app .project-structure-grid{grid-template-columns:minmax(0,1fr)}#knx-app .program-device-sidebar{position:static;max-height:310px}#knx-app .program-device-options{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}#knx-app .project-tree{max-height:300px}#knx-app .program-tools button{flex:1 1 auto;justify-content:center}}
+@media (max-width:440px){#knx-app .program-tools button{font-size:12px;padding:9px 6px}#knx-app .project-editor,#knx-app .project-tree{padding:10px}#knx-app .project-form-row label{flex-basis:100%}#knx-app .project-form-row button{width:100%}}
+
+#knx-app .room-lamp-glow,#knx-app .room-lamp-aura,#knx-app .room-lamp-rays{transition:opacity .2s ease}
+#knx-app .room-lamp-bulb{transition:fill .2s ease}
+#knx-app .lamp-incompatible .room-lamp-aura,#knx-app .lamp-incompatible .room-lamp-rays{animation:led-incompatible-flicker 1.1s steps(1,end) infinite}
+@media (prefers-reduced-motion:reduce){#knx-app .lamp-incompatible .room-lamp-aura,#knx-app .lamp-incompatible .room-lamp-rays{animation:none}}
+
+/* v0.4.2 · Programació agrupada i descàrrega d'aplicacions */
+#knx-app .program-family{min-width:0;margin:0 0 11px}
+#knx-app .program-family h4{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;padding:7px 8px;border-radius:7px;background:#dfeaec;color:#26505c;font-size:12px;font-weight:800}
+#knx-app .program-family h4 small{color:#597986;font-size:11px}
+#knx-app .program-family .program-device-option{margin-bottom:5px}
+#knx-app .program-batch-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:10px 0 5px}
+#knx-app .program-batch-actions .btn{min-width:0;font-size:11px;line-height:1.3;white-space:normal;padding:9px 5px}
+#knx-app .program-batch-actions .btn:disabled{opacity:.55;cursor:not-allowed}
+#knx-app .program-batch-help{margin:5px 0 12px;line-height:1.35}
+#knx-app .program-batch-result{background:#edf5f5;border:1px solid #a9cacd;border-radius:9px;padding:12px;color:#234957}
+#knx-app .program-batch-result summary{cursor:pointer;margin:8px 0 3px}
+#knx-app .program-batch-result ul{list-style:none;padding:0;margin:7px 0;display:grid;gap:6px}
+#knx-app .program-batch-result li{border-left:3px solid #a74242;padding:4px 8px;background:#fff}
+#knx-app .program-batch-result li.ok{border-left-color:#248967}
+#knx-app .room-montage-decor{opacity:.78}

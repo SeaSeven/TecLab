@@ -501,14 +501,14 @@
   {
     "id": "LAB-013",
     "title": "Laboratori de sistemes KNX",
-    "description": "Muntatge i simulació d’instal·lacions KNX TP: cablejat, programació, actuadors multicanal, persianes amb posició percentual i catàleg de dispositius il·lustrat, amb diagnosi i manuals.",
+    "description": "Muntatge i simulació KNX TP amb regulació LED, persianes, programació per lots, biblioteca DPT, topologia i gestió d'adreces de grup.",
     "courses": [
       "EEB0",
       "EE30",
       "Enginyeria"
     ],
     "iconPath": "M5 34h19V13h20v21h19V13h17M24 34v23m20-23v23m19-23v23M5 57h75",
-    "version": "0.3.4",
+    "version": "0.4.2",
     "status": "published",
     "access": "public",
     "entry": "labs/lab-013/",
@@ -549,7 +549,15 @@
       "knx-functional-symbols",
       "equipment-illustrations",
       "homogeneous-material-cards",
-      "iconic-mode-navigation"
+      "iconic-mode-navigation",
+      "dimmable-led-lighting",
+      "dimming-actuators",
+      "dpt-reference-library",
+      "ets-like-topology",
+      "group-address-manager",
+      "application-batch-download",
+      "categorized-programming-list",
+      "realistic-room"
     ]
   }
 ]
